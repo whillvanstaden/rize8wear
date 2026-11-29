@@ -187,6 +187,20 @@ function sandboxPage(){
  return new Response(page,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer','x-robots-tag':'noindex, nofollow','x-content-type-options':'nosniff'}});
 }
 
+async function orderReceiptPage(request,env,id,secret){
+  const target=new URL('/api/order-receipt',request.url);target.searchParams.set('order',id);target.searchParams.set('token',secret);
+  const result=await status(new Request(target),env,true),data=await result.json();
+  const escape=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+  const found=result.ok,paid=data.status==='paid';
+  // Email links are permanent read-only receipts, separate from the customer's
+  // payment return page. Render saved order details without scripts or redirects.
+  const page=`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>RIZE8 order details</title>
+<style>body{font:18px/1.6 Arial;background:#111;color:#fff;max-width:840px;margin:32px auto;padding:24px}h1{margin-bottom:8px}.status{font-weight:bold;color:#ffca05}pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;border-top:1px solid #555;padding-top:20px}a{display:inline-block;color:#fff;padding:12px 18px;border:1px solid #aaa;margin-top:16px}@media print{body{background:#fff;color:#000;margin:0;padding:0}.status{color:#000}a{display:none}pre{border-color:#aaa}}</style>
+<h1>${found?'Order details':'Order unavailable'}</h1>${found?`<p class="status">${data.sandbox?'TEST ORDER · ':''}${paid?'Payment confirmed':'Payment not confirmed'}</p><p>Order reference: ${escape(data.reference)}</p><pre id="receipt">${escape(data.orderText)}</pre>`:'<p>This order link is invalid or incomplete. Open the full order link from your PayFast confirmation email.</p>'}
+<a href="${SHOP}/">RIZE8 Wear shop</a></html>`;
+  return new Response(page,{status:result.status,headers:{'content-type':'text/html; charset=utf-8','cache-control':'private, no-store, max-age=0','referrer-policy':'no-referrer','x-content-type-options':'nosniff','x-robots-tag':'noindex, nofollow','content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});
+}
+
 function paymentReturn(request){
   const url=new URL(request.url),id=url.searchParams.get('order')||'',secret=url.searchParams.get('token')||'';
   const cancelled=url.pathname.endsWith('/cancel');
@@ -220,7 +234,7 @@ export default {async fetch(request,env){
     }
     if(url.pathname==='/payment/return'||url.pathname==='/payment/cancel')return paymentReturn(request);
     const receiptPath=url.pathname.match(/^\/r\/(R8-PF-[a-f0-9]{32})\/([a-f0-9]{64})$/);
-    if(receiptPath&&request.method==='GET'){const target=new URL('/payment/return',url);target.searchParams.set('order',receiptPath[1]);target.searchParams.set('token',receiptPath[2]);return paymentReturn(new Request(target));}
+    if(receiptPath&&request.method==='GET')return orderReceiptPage(request,env,receiptPath[1],receiptPath[2]);
     if(url.pathname==='/payment/test'&&request.method==='GET')return paymentTestPage(request,env);
     if(request.method!=='GET'&&request.method!=='HEAD')return new Response('Method not allowed',{status:405});
     // GitHub remains the source and host for all storefront pages and images.

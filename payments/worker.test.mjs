@@ -197,7 +197,30 @@ test('merchant payment email contains courier fee, reference and a complete-orde
  const result=await(await checkout(env,body)).json();assert.equal(result.fields.email_confirmation,'1');assert.equal(result.fields.confirmation_address,'sales@rize8wear.co.za');
  assert.match(result.fields.item_description,/R8-261123-0123456789ABCDEF/);assert.match(result.fields.item_description,/The Courier Guy 99.00/);assert(result.fields.item_description.includes(result.fields.custom_str2));assert(result.fields.item_description.length<=255);
  const receipt=await worker.fetch(new Request(result.fields.custom_str2),env);assert.equal(receipt.status,200);assert.equal(receipt.headers.get('referrer-policy'),'no-referrer');assert.equal(receipt.headers.get('x-robots-tag'),'noindex, nofollow');
- const page=await receipt.text();assert.doesNotThrow(()=>new Script(page.match(/<script>([\s\S]*?)<\/script>/)[1]));
+ const page=await receipt.text();assert.match(page,/<pre id="receipt">/);assert.match(page,/Size: M \| Colour: Black/);assert.match(page,/Quantity: 3 \| Unit price: R185/);assert.match(page,/TOTAL: R654/);assert.match(page,/123 Example Street/);assert.match(page,/test@example.com/);assert.match(page,/Payment not confirmed/);assert.doesNotMatch(page,/<script\b|http-equiv\s*=\s*["']?refresh|location\.(replace|href)/i);
+});
+
+test('paid merchant email links show every saved item and stay separate from the customer payment redirect',async()=>{
+ const env=environment(),body={...input(),items:[{productId:'christmas-mom-jesus-is-the-reason',quantity:3,size:'M',colour:'Black',personalisation:'Cele'},{productId:'men-s-i-hate-cancer-men-s',quantity:1,size:'L',colour:'White',ribbon:'Yellow'},{productId:'women-s-christian-chick',quantity:1,size:'S',colour:'Black'}]};
+ const result=await(await checkout(env,body)).json();env._db.prepare("UPDATE orders SET status='paid'").run();
+ const response=await worker.fetch(new Request(result.fields.custom_str2),env),page=await response.text();
+ assert.equal(response.status,200);assert.match(response.headers.get('cache-control'),/private.*no-store/);assert.match(response.headers.get('content-security-policy'),/default-src 'none'/);assert.match(page,/Payment confirmed/);
+ for(const text of ['JESUS IS THE REASON','Surname for printing: Cele','I HATE CANCER','CHRISTIAN CHICK','Ribbon print: Yellow','Items: 5','Products subtotal: R953','TOTAL: R1\u00a0052'])assert(page.includes(text),text);
+ assert.doesNotMatch(page,/<script\b|location\.|http-equiv\s*=\s*["']?refresh/i);
+ assert.equal(env._db.prepare('SELECT COUNT(*) AS n FROM meta_purchase_events').get().n,0);
+ const customer=await(await worker.fetch(new Request(result.fields.return_url),env)).text();assert.match(customer,/location\.replace/);assert.match(customer,/payment_return=1/);
+});
+
+test('merchant receipts retain historical paid prices and escape customer text',async()=>{
+ const env=environment(),result=await(await checkout(env,{...input(),customer:{...input().customer,name:'Test <img src=x onerror=alert(1)>'}})).json();
+ const saved=JSON.parse(env._db.prepare('SELECT details_json FROM orders').get().details_json);saved.lines[0].unitCents=17000;saved.lines[0].lineCents=51000;saved.subtotalCents=51000;saved.totalCents=60900;
+ env._db.prepare("UPDATE orders SET status='paid',details_json=?,total_cents=?").run(JSON.stringify(saved),60900);
+ const page=await(await worker.fetch(new Request(result.fields.custom_str2),env)).text();assert.match(page,/Quantity: 3 \| Unit price: R170/);assert.match(page,/TOTAL: R609/);assert.match(page,/Test &lt;img src=x onerror=alert\(1\)&gt;/);assert.doesNotMatch(page,/<img\b|<script\b/);
+});
+
+test('wrong receipt tokens return a generic unavailable page without customer or item details',async()=>{
+ const env=environment(),result=await(await checkout(env)).json();const url=new URL(result.fields.custom_str2);url.pathname=url.pathname.replace(/\/[a-f0-9]{64}$/,'/'+'0'.repeat(64));
+ const response=await worker.fetch(new Request(url),env),page=await response.text();assert.equal(response.status,404);assert.match(page,/Order unavailable/);assert.doesNotMatch(page,/test@example\.com|123 Example Street|JESUS IS THE REASON/);assert.equal(env._db.prepare('SELECT status FROM orders').get().status,'awaiting_payment');
 });
 
 test('live checkout signs the configured merchant credentials and fails closed if missing',async()=>{

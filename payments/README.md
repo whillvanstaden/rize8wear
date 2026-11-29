@@ -48,6 +48,13 @@ link as confidential. It is available in PayFast custom transaction data.
 /api/order-receipt requires the random token and includes the detailed order.
 No card details are collected or stored by this website.
 
+Merchant email links at /r/<order-id>/<token> render the full saved receipt on
+the server and stay open without redirecting. Existing email links use the same
+route. They show the saved designs, sizes, colours, quantities, personalisation,
+prices, customer contact details and delivery information. The order token is
+required, pages are private/no-store, and receipts contain no tracking scripts.
+The customer's /payment/return flow remains separate for storefront tracking.
+
 Meta Purchase reporting
 -----------------------
 payments/meta-purchase.mjs sends Purchase to Pixel 1928208843860853 only after
