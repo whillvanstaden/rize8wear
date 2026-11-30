@@ -228,19 +228,6 @@ export const catalogue = {
     ],
     "personalised": false
   },
-  "men-s-rize-8-wear": {
-    "id": "men-s-rize-8-wear",
-    "name": "RIZE 8 WEAR",
-    "audience": "Men's",
-    "cancer": false,
-    "christmas": false,
-    "price": 199,
-    "colours": [
-      "White",
-      "Black"
-    ],
-    "personalised": false
-  },
   "women-s-the-joy-of-the-lord-is-my-strength": {
     "id": "women-s-the-joy-of-the-lord-is-my-strength",
     "name": "THE JOY OF THE LORD IS MY STRENGTH",
@@ -309,32 +296,6 @@ export const catalogue = {
   "men-s-cross": {
     "id": "men-s-cross",
     "name": "CROSS",
-    "audience": "Men's",
-    "cancer": false,
-    "christmas": false,
-    "price": 199,
-    "colours": [
-      "White",
-      "Black"
-    ],
-    "personalised": false
-  },
-  "men-s-gospel-gangsta": {
-    "id": "men-s-gospel-gangsta",
-    "name": "GOSPEL GANGSTA",
-    "audience": "Men's",
-    "cancer": false,
-    "christmas": false,
-    "price": 199,
-    "colours": [
-      "White",
-      "Black"
-    ],
-    "personalised": false
-  },
-  "men-s-the-joy-of-the-lord-is-my-strength": {
-    "id": "men-s-the-joy-of-the-lord-is-my-strength",
-    "name": "THE JOY OF THE LORD IS MY STRENGTH",
     "audience": "Men's",
     "cancer": false,
     "christmas": false,
