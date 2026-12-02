@@ -1,6 +1,7 @@
 import {md5} from './md5.mjs';
 import {reportMetaPurchase} from './meta-purchase.mjs';
 import {catalogue} from './catalogue.mjs';
+import {orderTrackingFeed} from './order-tracking.mjs';
 import '../shipping-config.js';
 import '../cart-core.js';
 
@@ -221,6 +222,7 @@ export default {async fetch(request,env){
       if(origin&&!ORIGINS.has(origin))return json({error:'Origin not allowed.'},403);
       if(request.method==='OPTIONS')response=new Response(null,{status:204});
       else if(url.pathname==='/api/payment-config'&&request.method==='GET')response=json({enabled:env.PAYFAST_ENABLED==='true'&&!!env.DB&&!!config(env).merchantId&&!!config(env).merchantKey,sandbox:env.PAYFAST_MODE!=='live'});
+      else if(url.pathname==='/api/order-tracking'&&request.method==='GET')response=await orderTrackingFeed(request,env);
       else if(url.pathname==='/api/order-review'&&request.method==='POST')response=await orderReview(request,env);
       else if(url.pathname==='/api/test-order-review'&&request.method==='POST')response=await orderReview(request,env,true);
       else if(url.pathname==='/api/checkout'&&request.method==='POST')response=await checkout(request,env);
